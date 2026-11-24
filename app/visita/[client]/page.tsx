@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { Client, Machine } from '@/lib/types';
+import { compressImageFile } from '@/lib/image';
 import {
   Building2,
   Clock,
@@ -185,17 +186,24 @@ export default function VisitaTecnicaPage() {
     });
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setPhotoUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      // Comprime a foto automaticamente para ~50KB-90KB evitando sobrecarregar o banco
+      const compressed = await compressImageFile(file, 1200, 0.75);
+      setPhotoUrl(compressed);
+    } catch (err) {
+      console.error('Erro ao comprimir foto:', err);
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setPhotoUrl(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

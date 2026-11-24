@@ -53,11 +53,18 @@ export default function DashboardPage() {
       if (machinesData) setMachines(machinesData as any);
 
       // 3. Tickets
-      const { data: ticketsData } = await supabase
+      const { data: ticketsData, error: ticketsErr } = await supabase
         .from('tickets')
-        .select('*, client:clients(*), machine:machines(*)')
+        .select('id, ticket_number, client_id, machine_id, status, requester_name, requester_phone, description, photo_url, sla_hours, sla_deadline, started_at, completed_at, resolution_notes, created_at, client:clients(*), machine:machines(*)')
         .order('created_at', { ascending: false });
-      if (ticketsData) setTickets(ticketsData as any);
+
+      if (ticketsErr) {
+        console.warn('Fallback query para tickets do dashboard:', ticketsErr);
+        const { data: directTickets } = await supabase.from('tickets').select('*').order('created_at', { ascending: false });
+        if (directTickets) setTickets(directTickets as any);
+      } else if (ticketsData) {
+        setTickets(ticketsData as any);
+      }
     } catch (err) {
       console.error('Error loading dashboard data:', err);
     } finally {

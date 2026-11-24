@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { Machine, Client } from '@/lib/types';
+import { compressImageFile } from '@/lib/image';
 import { 
   AlertTriangle, 
   CheckCircle2, 
@@ -114,18 +115,27 @@ export default function QrReportPage() {
     }
   };
 
-  // Handle Photo input (simulate base64 or upload)
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle Photo input with automatic compression
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setIsUploading(true);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPhotoUrl(reader.result as string);
+    try {
+      setIsUploading(true);
+      // Comprime a foto automaticamente para ~50KB-90KB evitando travar o banco
+      const compressed = await compressImageFile(file, 1200, 0.75);
+      setPhotoUrl(compressed);
+    } catch (err) {
+      console.error('Erro ao processar foto:', err);
+      // Fallback para FileReader padrão se der qualquer erro
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPhotoUrl(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    } finally {
       setIsUploading(false);
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -184,12 +194,11 @@ export default function QrReportPage() {
         setWhatsappUrl(waLink);
         setTicketCreated(data);
 
-        // Dispara o WhatsApp imediatamente
+        // Abre o WhatsApp em nova aba se permitido pelo navegador, sem sair da tela de confirmação
         if (typeof window !== 'undefined') {
-          const win = window.open(waLink, '_blank');
-          if (!win) {
-            window.location.href = waLink;
-          }
+          try {
+            window.open(waLink, '_blank');
+          } catch {}
         }
       }
     } catch (err) {
