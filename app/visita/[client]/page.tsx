@@ -221,10 +221,15 @@ export default function VisitaTecnicaPage() {
       let targetMachineId = selectedMachineId !== 'geral' ? selectedMachineId : (machines[0]?.id || null);
       const targetMachine = machines.find((m) => m.id === targetMachineId);
 
+      const statusLabel = status === 'feito'
+        ? 'Concluído & Liberado (100% Operacional)'
+        : 'Em Atendimento (Retorno / Peça Pendente)';
+
       const formattedDescription = `[VISITA TÉCNICA PRESENCIAL - ${serviceType.toUpperCase()}]
 Horário da Visita: ${visitTime}h | Data: ${visitDate}
 Técnico: ${technicianName}
 Equipamento: ${selectedMachineId === 'geral' ? 'Parque Geral da Academia' : `${targetMachine?.code} - ${targetMachine?.name}`}
+Status: ${statusLabel}
 
 Relatório dos Serviços Executados:
 ${description.trim()}`;
@@ -238,11 +243,12 @@ ${description.trim()}`;
         description: formattedDescription,
         photo_url: photoUrl || null,
         sla_hours: 48,
+        sla_deadline: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
         started_at: `${visitDate}T${visitTime}:00Z`,
         completed_at: status === 'feito' ? new Date().toISOString() : null,
         resolution_notes: status === 'feito'
           ? `Visita técnica presencial realizada por ${technicianName} em ${visitDate} às ${visitTime}. Serviços concluídos com sucesso.`
-          : null
+          : `Visita técnica presencial realizada por ${technicianName} em ${visitDate} às ${visitTime}. Pendência registrada (retorno / peça pendente) — em acompanhamento.`
       };
 
       const { data: ticketData, error: ticketError } = await supabase
@@ -309,6 +315,11 @@ ${description.trim()}`;
 
   const getWhatsAppShareUrl = () => {
     if (!submittedVisit) return '#';
+    const isConcluido = submittedVisit.status === 'feito';
+    const statusLine = isConcluido
+      ? '✅ *Status:* Concluído & Liberado — Equipamentos 100% Revisados e Liberados para Uso!'
+      : '⏳ *Status:* Em Atendimento — Pendência / Retorno Técnico em Andamento';
+
     const text = `*RELATÓRIO DE VISITA TÉCNICA - FAZENDO ESPORTE* 🏋️‍♂️
 
 🏢 *Cliente:* ${submittedVisit.clientName}
@@ -320,7 +331,7 @@ ${description.trim()}`;
 📋 *Relatório dos Serviços Realizados:*
 ${submittedVisit.description}
 
-✅ *Status:* Equipamentos 100% Revisados e Liberados para Uso!
+${statusLine}
 📞 *Central Fazendo Esporte:* (21) 99999-5359`;
 
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -433,23 +444,36 @@ ${submittedVisit.description}
 
   // SUCCESS CONFIRMATION SCREEN
   if (submittedVisit) {
+    const isConcluido = submittedVisit.status === 'feito';
     return (
       <div className="min-h-screen bg-slate-950 text-white flex flex-col justify-center items-center p-4 py-10">
         <div className="w-full max-w-lg bg-slate-900 border border-purple-500/30 rounded-3xl p-6 md:p-8 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-400 via-purple-500 to-orange-500" />
+          <div className={`absolute top-0 left-0 right-0 h-2 bg-gradient-to-r ${
+            isConcluido ? 'from-emerald-400 via-purple-500 to-orange-500' : 'from-amber-400 via-blue-500 to-purple-600'
+          }`} />
 
           <div className="text-center mb-6">
-            <div className="w-16 h-16 bg-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto mb-3 border border-emerald-500/30 shadow-lg shadow-emerald-500/10">
-              <CheckCircle2 className="w-9 h-9" />
+            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-3 border shadow-lg ${
+              isConcluido
+                ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30 shadow-emerald-500/10'
+                : 'bg-amber-500/20 text-amber-400 border-amber-500/30 shadow-amber-500/10'
+            }`}>
+              {isConcluido ? <CheckCircle2 className="w-9 h-9" /> : <Clock className="w-9 h-9" />}
             </div>
-            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-              Visita Técnica Registrada
+            <span className={`text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full border ${
+              isConcluido
+                ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                : 'text-amber-300 bg-amber-500/10 border-amber-500/30'
+            }`}>
+              {isConcluido ? 'Concluído & Liberado' : 'Em Atendimento — Pendência Registrada'}
             </span>
             <h1 className="text-2xl font-black text-white mt-2">
               Relatório Executivo Salvo!
             </h1>
             <p className="text-xs text-slate-400 mt-1">
-              Os dados foram registrados no sistema e já constam no histórico oficial de prestação de contas.
+              {isConcluido
+                ? 'Os dados foram registrados como concluídos e já constam no histórico oficial de prestação de contas.'
+                : 'A visita foi registrada em andamento com pendência/retorno no Kanban e nos relatórios executivos.'}
             </p>
           </div>
 
@@ -487,6 +511,16 @@ ${submittedVisit.description}
                 Atendimento:
               </span>
               <strong className="text-purple-300">{submittedVisit.serviceType}</strong>
+            </div>
+
+            <div className="flex items-center justify-between pb-2 border-b border-slate-800/80">
+              <span className="text-slate-400 flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                Status:
+              </span>
+              <strong className={isConcluido ? 'text-emerald-400 font-black' : 'text-amber-300 font-black'}>
+                {isConcluido ? '✅ Concluído & Liberado (100%)' : '⏳ Em Atendimento (Retorno / Pendência)'}
+              </strong>
             </div>
 
             <div className="pt-1">

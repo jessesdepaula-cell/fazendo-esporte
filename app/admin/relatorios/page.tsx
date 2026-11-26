@@ -566,7 +566,7 @@ export default function RelatoriosPage() {
       {/* SCREEN VIEW - TAB 2: LAUDO & PRESTAÇÃO DE CONTAS             */}
       {/* ============================================================ */}
       {activeTab === 'relatorio' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm print:p-0 print:border-none print:shadow-none">
+        <div className={`bg-white rounded-2xl border border-slate-200 p-8 shadow-sm print:p-0 print:border-none print:shadow-none ${printMode !== 'relatorio' ? 'print:hidden' : ''}`}>
           {/* REPORT HEADER */}
           <div className="border-b-2 border-purple-900 pb-6 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
@@ -798,9 +798,24 @@ export default function RelatoriosPage() {
                   <span className="text-[10px] font-black uppercase text-purple-700 tracking-wider">
                     Ordem de Serviço / Laudo Técnico
                   </span>
-                  <h3 className="text-lg font-black text-slate-900">
-                    Protocolo #{previewTicket.ticket_number || previewTicket.id.slice(0, 8)}
-                  </h3>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <h3 className="text-lg font-black text-slate-900">
+                      Protocolo #{previewTicket.ticket_number || previewTicket.id.slice(0, 8)}
+                    </h3>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      previewTicket.status === 'feito'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : previewTicket.status === 'fazendo'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-orange-100 text-orange-800'
+                    }`}>
+                      {previewTicket.status === 'feito'
+                        ? 'Concluído / Liberado'
+                        : previewTicket.status === 'fazendo'
+                        ? 'Em Atendimento (Pendência)'
+                        : 'A Fazer'}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -860,7 +875,7 @@ export default function RelatoriosPage() {
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(
-                  `*LAUDO TÉCNICO FAZENDO ESPORTE*\nProtocolo: #${previewTicket.ticket_number}\nCliente: ${previewTicket.client?.name}\nEquipamento: ${previewTicket.machine?.name || 'Parque Geral'}\nServiço: ${previewTicket.description}\nTécnico: Leandro Amélio (21) 99999-5359`
+                  `*LAUDO TÉCNICO FAZENDO ESPORTE*\nProtocolo: #${previewTicket.ticket_number}\nCliente: ${previewTicket.client?.name}\nEquipamento: ${previewTicket.machine?.name || 'Parque Geral'}\nStatus: ${previewTicket.status === 'feito' ? '✅ Concluído & Liberado (100% Operacional)' : previewTicket.status === 'fazendo' ? '⏳ Em Atendimento — Pendência / Retorno Técnico' : '🟠 A Fazer (Aguardando Atendimento)'}\nServiço: ${previewTicket.description}\nTécnico: Leandro Amélio (21) 99999-5359`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -919,8 +934,18 @@ export default function RelatoriosPage() {
                   <div className="text-xs text-slate-600 mt-1 font-bold">
                     SLA Operacional: 48 Horas
                   </div>
-                  <div className="text-[11px] text-emerald-700 font-black">
-                    Status: {selectedTicketForPrint.status === 'feito' ? 'Concluído / Liberado' : selectedTicketForPrint.status === 'fazendo' ? 'Em Atendimento' : 'A Fazer'}
+                  <div className={`text-[11px] font-black ${
+                    selectedTicketForPrint.status === 'feito'
+                      ? 'text-emerald-700'
+                      : selectedTicketForPrint.status === 'fazendo'
+                      ? 'text-amber-700'
+                      : 'text-orange-700'
+                  }`}>
+                    Status: {selectedTicketForPrint.status === 'feito'
+                      ? 'Concluído / Liberado (100%)'
+                      : selectedTicketForPrint.status === 'fazendo'
+                      ? 'Em Atendimento (Retorno / Pendência)'
+                      : 'A Fazer (Aguardando Atendimento)'}
                   </div>
                 </div>
               </div>
@@ -963,7 +988,19 @@ export default function RelatoriosPage() {
               <div className="border border-slate-300 rounded-2xl p-5 mb-6">
                 <h3 className="text-xs font-black uppercase text-purple-900 tracking-wider mb-2 pb-2 border-b border-slate-200 flex items-center justify-between">
                   <span>Relatório Técnico dos Serviços Realizados:</span>
-                  <span className="text-[10px] text-slate-500 font-semibold">100% Inspecionado</span>
+                  <span className={`text-[10px] font-bold ${
+                    selectedTicketForPrint.status === 'feito'
+                      ? 'text-emerald-700'
+                      : selectedTicketForPrint.status === 'fazendo'
+                      ? 'text-amber-700'
+                      : 'text-orange-700'
+                  }`}>
+                    {selectedTicketForPrint.status === 'feito'
+                      ? '100% Concluído e Liberado'
+                      : selectedTicketForPrint.status === 'fazendo'
+                      ? 'Pendência / Retorno em Andamento'
+                      : 'Aguardando Atendimento'}
+                  </span>
                 </h3>
                 <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
                   {selectedTicketForPrint.description}
@@ -994,13 +1031,36 @@ export default function RelatoriosPage() {
                 )}
               </div>
 
-              {/* PARECER TÉCNICO DE LIBERAÇÃO */}
-              <div className="bg-slate-50 border border-slate-300 rounded-2xl p-4 mb-6 text-xs text-slate-700">
-                <strong className="text-emerald-800 block mb-1 font-black">
-                  Parecer de Liberação Técnica:
-                </strong>
-                Equipamentos inspecionados, revisados e testados pela equipe técnica da Fazendo Esporte.
-                O parque de máquinas encontra-se liberado para o uso seguro de moradores e alunos, atendendo aos padrões de segurança e durabilidade.
+              {/* PARECER TÉCNICO DINÂMICO CONFORME STATUS */}
+              <div className={`border rounded-2xl p-4 mb-6 text-xs ${
+                selectedTicketForPrint.status === 'feito'
+                  ? 'bg-emerald-50/50 border-emerald-300 text-slate-700'
+                  : 'bg-amber-50/70 border-amber-300 text-slate-800'
+              }`}>
+                {selectedTicketForPrint.status === 'feito' ? (
+                  <>
+                    <strong className="text-emerald-800 block mb-1 font-black">
+                      Parecer de Liberação Técnica:
+                    </strong>
+                    Equipamentos inspecionados, revisados e testados pela equipe técnica da Fazendo Esporte.
+                    O parque de máquinas encontra-se liberado para o uso seguro de moradores e alunos, atendendo aos padrões de segurança e durabilidade.
+                  </>
+                ) : selectedTicketForPrint.status === 'fazendo' ? (
+                  <>
+                    <strong className="text-amber-800 block mb-1 font-black">
+                      Parecer Técnico — Atendimento em Andamento / Pendência Registrada:
+                    </strong>
+                    Visita técnica realizada com pendência identificada (retorno técnico ou substituição de peça em andamento).
+                    A equipe técnica da Fazendo Esporte já está acompanhando a resolução definitiva conforme o SLA contratual.
+                  </>
+                ) : (
+                  <>
+                    <strong className="text-orange-800 block mb-1 font-black">
+                      Parecer Técnico — Chamado Registrado:
+                    </strong>
+                    Chamado aberto no sistema e aguardando atendimento técnico dentro do prazo SLA de 48 horas úteis.
+                  </>
+                )}
               </div>
             </div>
 
