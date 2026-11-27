@@ -65,3 +65,36 @@ export interface ExecutiveVisit {
   photo_url?: string | null;
   created_at?: string;
 }
+
+/**
+ * Identifica se um chamado/visita refere-se a uma Manutenção Geral da academia inteira
+ * (e não a um aparelho específico). Necessário porque a coluna machine_id no banco
+ * é NOT NULL e visitas gerais gravam um id de referência internamente.
+ */
+export function isGeneralVisitTicket(ticket: {
+  description?: string | null;
+  machine_id?: string | null;
+}): boolean {
+  if (!ticket.machine_id) return true;
+  const desc = ticket.description || '';
+  return /Equipamento:\s*(Parque Geral|Manutenção Geral|Academia Geral|Toda a Academia)/i.test(desc);
+}
+
+export function getTicketEquipmentDisplay(ticket: {
+  description?: string | null;
+  machine_id?: string | null;
+  machine?: { name?: string | null; code?: string | null } | null;
+}): { name: string; code: string; isGeneral: boolean } {
+  if (isGeneralVisitTicket(ticket)) {
+    return {
+      name: 'Manutenção Geral (Toda a Academia)',
+      code: 'VISITA GERAL',
+      isGeneral: true,
+    };
+  }
+  return {
+    name: ticket.machine?.name || 'Manutenção Geral (Toda a Academia)',
+    code: ticket.machine?.code || 'VISITA GERAL',
+    isGeneral: false,
+  };
+}

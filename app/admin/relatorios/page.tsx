@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
-import { Ticket, Client, Machine } from '@/lib/types';
+import { Ticket, Client, Machine, getTicketEquipmentDisplay } from '@/lib/types';
 import { generateQrDataUrl } from '@/lib/qr';
 import {
   FileText,
@@ -659,11 +659,14 @@ export default function RelatoriosPage() {
                 className="bg-white border border-purple-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs max-w-xs"
               >
                 <option value="">-- Selecione o chamado para imprimir --</option>
-                {clientTickets.map((t, idx) => (
-                  <option key={t.id} value={t.id}>
-                    #{t.ticket_number || idx + 1} - {t.client?.name} ({t.machine?.name || 'Parque Geral'})
-                  </option>
-                ))}
+                {clientTickets.map((t, idx) => {
+                  const equip = getTicketEquipmentDisplay(t);
+                  return (
+                    <option key={t.id} value={t.id}>
+                      #{t.ticket_number || idx + 1} - {t.client?.name} ({equip.name})
+                    </option>
+                  );
+                })}
               </select>
 
               <button
@@ -713,11 +716,13 @@ export default function RelatoriosPage() {
                     </td>
                   </tr>
                 ) : (
-                  clientTickets.map((t, idx) => (
+                  clientTickets.map((t, idx) => {
+                    const equip = getTicketEquipmentDisplay(t);
+                    return (
                     <tr key={t.id} className="hover:bg-slate-50 transition-colors">
                       <td className="p-3 font-mono font-bold text-slate-500">#{t.ticket_number || idx + 1}</td>
-                      <td className="p-3 font-semibold text-slate-900">{t.machine?.name || 'Parque Geral'}</td>
-                      <td className="p-3 font-mono text-[11px] font-bold text-purple-700">{t.machine?.code || 'GERAL'}</td>
+                      <td className="p-3 font-semibold text-slate-900">{equip.name}</td>
+                      <td className="p-3 font-mono text-[11px] font-bold text-purple-700">{equip.code}</td>
                       <td className="p-3 text-slate-600 max-w-xs whitespace-pre-wrap">{t.description}</td>
                       <td className="p-3 text-slate-600">{t.requester_name}</td>
                       <td className="p-3 text-slate-500">{new Date(t.created_at).toLocaleDateString('pt-BR')}</td>
@@ -755,7 +760,8 @@ export default function RelatoriosPage() {
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -839,9 +845,9 @@ export default function RelatoriosPage() {
                 <strong className="text-slate-900 block font-black text-sm">{new Date(previewTicket.created_at).toLocaleDateString('pt-BR')}</strong>
               </div>
               <div>
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">Equipamento:</span>
-                <strong className="text-slate-800 block">{previewTicket.machine?.name || 'Parque Geral'}</strong>
-                <span className="font-mono text-purple-700 font-bold text-[11px]">Código: {previewTicket.machine?.code || 'GERAL'}</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Equipamento / Escopo:</span>
+                <strong className="text-slate-800 block">{getTicketEquipmentDisplay(previewTicket).name}</strong>
+                <span className="font-mono text-purple-700 font-bold text-[11px]">Código: {getTicketEquipmentDisplay(previewTicket).code}</span>
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">Responsável Técnico:</span>
@@ -875,7 +881,7 @@ export default function RelatoriosPage() {
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(
-                  `*LAUDO TÉCNICO FAZENDO ESPORTE*\nProtocolo: #${previewTicket.ticket_number}\nCliente: ${previewTicket.client?.name}\nEquipamento: ${previewTicket.machine?.name || 'Parque Geral'}\nStatus: ${previewTicket.status === 'feito' ? '✅ Concluído & Liberado (100% Operacional)' : previewTicket.status === 'fazendo' ? '⏳ Em Atendimento — Pendência / Retorno Técnico' : '🟠 A Fazer (Aguardando Atendimento)'}\nServiço: ${previewTicket.description}\nTécnico: Leandro Amélio (21) 99999-5359`
+                  `*LAUDO TÉCNICO FAZENDO ESPORTE*\nProtocolo: #${previewTicket.ticket_number}\nCliente: ${previewTicket.client?.name}\nEquipamento: ${getTicketEquipmentDisplay(previewTicket).name}\nStatus: ${previewTicket.status === 'feito' ? '✅ Concluído & Liberado (100% Operacional)' : previewTicket.status === 'fazendo' ? '⏳ Em Atendimento — Pendência / Retorno Técnico' : '🟠 A Fazer (Aguardando Atendimento)'}\nServiço: ${previewTicket.description}\nTécnico: Leandro Amélio (21) 99999-5359`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -967,12 +973,12 @@ export default function RelatoriosPage() {
                   <span className="text-slate-600">Central Fazendo Esporte: (21) 99999-5359</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 font-bold block uppercase text-[10px]">Equipamento Inspecionado:</span>
+                  <span className="text-slate-500 font-bold block uppercase text-[10px]">Equipamento / Escopo:</span>
                   <strong className="text-sm text-slate-900 block font-bold">
-                    {selectedTicketForPrint.machine?.name || 'Parque Geral da Academia'}
+                    {getTicketEquipmentDisplay(selectedTicketForPrint).name}
                   </strong>
                   <span className="font-mono text-purple-900 font-bold">
-                    Código: {selectedTicketForPrint.machine?.code || 'GERAL'}
+                    Código: {getTicketEquipmentDisplay(selectedTicketForPrint).code}
                   </span>
                 </div>
                 <div>

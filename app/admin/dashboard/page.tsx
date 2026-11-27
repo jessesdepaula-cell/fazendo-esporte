@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { Ticket, Machine, Client } from '@/lib/types';
+import { Ticket, Machine, Client, getTicketEquipmentDisplay } from '@/lib/types';
 import {
   LayoutDashboard,
   Wrench,
@@ -101,7 +101,8 @@ export default function DashboardPage() {
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const matchMachine = t.machine?.name?.toLowerCase().includes(q) || t.machine?.code?.toLowerCase().includes(q);
+      const equip = getTicketEquipmentDisplay(t);
+      const matchMachine = equip.name.toLowerCase().includes(q) || equip.code.toLowerCase().includes(q);
       const matchDesc = t.description?.toLowerCase().includes(q);
       const matchRequester = t.requester_name?.toLowerCase().includes(q);
       if (!matchMachine && !matchDesc && !matchRequester) return false;
@@ -373,7 +374,9 @@ export default function DashboardPage() {
                 Nenhum chamado encontrado para os filtros selecionados.
               </div>
             ) : (
-              filteredTickets.map((t) => (
+              filteredTickets.map((t) => {
+                const equip = getTicketEquipmentDisplay(t);
+                return (
                 <div
                   key={t.id}
                   className="bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl p-3.5 transition-all flex items-start justify-between gap-3"
@@ -383,13 +386,15 @@ export default function DashboardPage() {
                       <span className="text-[11px] font-bold text-orange-600 uppercase tracking-wider">
                         {t.client?.name}
                       </span>
-                      <span className="font-mono text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">
-                        {t.machine?.code}
+                      <span className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                        equip.isGeneral ? 'bg-purple-100 text-purple-800' : 'bg-slate-200 text-slate-700'
+                      }`}>
+                        {equip.code}
                       </span>
                     </div>
 
                     <h3 className="text-sm font-bold text-slate-900">
-                      {t.machine?.name}
+                      {equip.name}
                     </h3>
 
                     <p className="text-xs text-slate-600 line-clamp-2">
@@ -413,7 +418,8 @@ export default function DashboardPage() {
                     {t.status === 'feito' ? 'Concluído' : t.status === 'fazendo' ? 'Fazendo' : 'A Fazer'}
                   </span>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Ticket, TicketStatus, Client } from '@/lib/types';
+import { Ticket, TicketStatus, Client, getTicketEquipmentDisplay, isGeneralVisitTicket } from '@/lib/types';
 import {
   Clock,
   AlertTriangle,
@@ -150,8 +150,8 @@ export default function KanbanPage() {
         return;
       }
 
-      // Atualiza status da máquina se houver machine_id associado
-      if (ticket.machine_id) {
+      // Atualiza status da máquina apenas se for chamado de aparelho específico (não visita geral)
+      if (ticket.machine_id && !isGeneralVisitTicket(ticket)) {
         if (newStatus === 'fazendo') {
           await supabase
             .from('machines')
@@ -237,7 +237,8 @@ export default function KanbanPage() {
     // 3. Search Query Filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const matchMachine = t.machine?.name?.toLowerCase().includes(q) || t.machine?.code?.toLowerCase().includes(q);
+      const equip = getTicketEquipmentDisplay(t);
+      const matchMachine = equip.name.toLowerCase().includes(q) || equip.code.toLowerCase().includes(q);
       const matchRequester = t.requester_name?.toLowerCase().includes(q);
       const matchDesc = t.description?.toLowerCase().includes(q);
       const matchClient = t.client?.name?.toLowerCase().includes(q);
@@ -545,6 +546,7 @@ export default function KanbanPage() {
               aFazerTickets.map((ticket) => {
                 const sla = getSlaRemaining(ticket.sla_deadline);
                 const isUrgent = sla.hours < 4 || sla.expired;
+                const equip = getTicketEquipmentDisplay(ticket);
 
                 return (
                   <div
@@ -578,14 +580,16 @@ export default function KanbanPage() {
                         <Building2 className="w-3.5 h-3.5 text-purple-600 flex-shrink-0" />
                         {ticket.client?.name}
                       </span>
-                      <span className="bg-slate-100 text-slate-700 font-mono text-[10px] font-bold px-2 py-0.5 rounded flex-shrink-0">
-                        {ticket.machine?.code}
+                      <span className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded flex-shrink-0 ${
+                        equip.isGeneral ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {equip.code}
                       </span>
                     </div>
 
                     <h3 className="text-sm font-black text-slate-900 mb-2 flex items-center gap-1.5">
                       <Wrench className="w-4 h-4 text-orange-500 flex-shrink-0" />
-                      {ticket.machine?.name}
+                      {equip.name}
                     </h3>
 
                     {/* DESCRIPTION */}
@@ -621,7 +625,7 @@ export default function KanbanPage() {
 
                       {ticket.requester_phone && (
                         <a
-                          href={`https://wa.me/55${ticket.requester_phone.replace(/\D/g, '')}?text=Olá%20${ticket.requester_name},%20aqui%20é%20o%20Leandro%20da%20Fazendo%20Esporte%20sobre%20a%20máquina%20${ticket.machine?.name}`}
+                          href={`https://wa.me/55${ticket.requester_phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${ticket.requester_name}, aqui é o Leandro da Fazendo Esporte sobre ${equip.isGeneral ? 'a visita técnica na academia' : `a máquina ${equip.name}`}`)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-md text-[11px] font-bold flex items-center gap-1"
@@ -670,6 +674,7 @@ export default function KanbanPage() {
               fazendoTickets.map((ticket) => {
                 const sla = getSlaRemaining(ticket.sla_deadline);
                 const isUrgent = sla.hours < 8 || sla.expired;
+                const equip = getTicketEquipmentDisplay(ticket);
 
                 return (
                   <div
@@ -707,13 +712,15 @@ export default function KanbanPage() {
                       <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
                         {ticket.client?.name}
                       </span>
-                      <span className="bg-slate-100 text-slate-700 font-mono text-[10px] font-bold px-2 py-0.5 rounded">
-                        {ticket.machine?.code}
+                      <span className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded flex-shrink-0 ${
+                        equip.isGeneral ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {equip.code}
                       </span>
                     </div>
 
                     <h3 className="text-sm font-black text-slate-900 mb-2">
-                      {ticket.machine?.name}
+                      {equip.name}
                     </h3>
 
                     <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg mb-3">
@@ -765,6 +772,7 @@ export default function KanbanPage() {
             ) : (
               feitoTickets.map((ticket) => {
                 const stats = getCompletionStats(ticket);
+                const equip = getTicketEquipmentDisplay(ticket);
 
                 return (
                   <div
@@ -793,17 +801,19 @@ export default function KanbanPage() {
                       <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
                         {ticket.client?.name}
                       </span>
-                      <span className="bg-slate-100 text-slate-700 font-mono text-[10px] font-bold px-2 py-0.5 rounded">
-                        {ticket.machine?.code || 'PARQUE GERAL'}
+                      <span className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded flex-shrink-0 ${
+                        equip.isGeneral ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {equip.code}
                       </span>
                     </div>
 
                     <h3 className="text-sm font-black text-slate-900 mb-1">
-                      {ticket.machine?.name || 'Visita / Revisão Geral'}
+                      {equip.name}
                     </h3>
 
                     <p className="text-xs text-slate-500 mb-2">
-                      Defeito resolvido: &ldquo;{ticket.description}&rdquo;
+                      {equip.isGeneral ? 'Relatório da visita:' : 'Defeito resolvido:'} &ldquo;{ticket.description}&rdquo;
                     </p>
 
                     <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-400 flex justify-between items-center">

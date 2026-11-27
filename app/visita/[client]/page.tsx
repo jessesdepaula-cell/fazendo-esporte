@@ -47,6 +47,7 @@ export default function VisitaTecnicaPage() {
   const [visitTime, setVisitTime] = useState<string>('');
   const [technicianName, setTechnicianName] = useState('Leandro Amélio');
   const [serviceType, setServiceType] = useState('Preventiva Programada');
+  const [visitScope, setVisitScope] = useState<'geral' | 'maquina'>('geral');
   const [selectedMachineId, setSelectedMachineId] = useState('geral');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<'feito' | 'fazendo'>('feito');
@@ -209,6 +210,10 @@ export default function VisitaTecnicaPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!client) return;
+    if (visitScope === 'maquina' && (!selectedMachineId || selectedMachineId === 'geral')) {
+      alert('Por favor, selecione o aparelho específico ou escolha "Manutenção Geral (Toda a Academia)".');
+      return;
+    }
     if (!description.trim()) {
       alert('Por favor, descreva o relatório do que foi realizado na visita.');
       return;
@@ -217,9 +222,15 @@ export default function VisitaTecnicaPage() {
     try {
       setSubmitting(true);
 
-      // Determine target machine
-      let targetMachineId = selectedMachineId !== 'geral' ? selectedMachineId : (machines[0]?.id || null);
-      const targetMachine = machines.find((m) => m.id === targetMachineId);
+      const isGeral = visitScope === 'geral';
+      const targetMachine = !isGeral ? machines.find((m) => m.id === selectedMachineId) : null;
+      // A coluna machine_id no banco exige UUID (NOT NULL); em visitas gerais usamos apenas como vínculo interno
+      // e a exibição em todo o sistema reconhece "Parque Geral da Academia" como Manutenção Geral.
+      const dbMachineId = !isGeral ? selectedMachineId : (machines[0]?.id || null);
+
+      const equipmentDisplay = isGeral
+        ? 'Parque Geral da Academia (Manutenção Geral)'
+        : `${targetMachine?.code} - ${targetMachine?.name}`;
 
       const statusLabel = status === 'feito'
         ? 'Concluído & Liberado (100% Operacional)'
@@ -228,7 +239,7 @@ export default function VisitaTecnicaPage() {
       const formattedDescription = `[VISITA TÉCNICA PRESENCIAL - ${serviceType.toUpperCase()}]
 Horário da Visita: ${visitTime}h | Data: ${visitDate}
 Técnico: ${technicianName}
-Equipamento: ${selectedMachineId === 'geral' ? 'Parque Geral da Academia' : `${targetMachine?.code} - ${targetMachine?.name}`}
+Equipamento: ${equipmentDisplay}
 Status: ${statusLabel}
 
 Relatório dos Serviços Executados:
@@ -236,7 +247,7 @@ ${description.trim()}`;
 
       const payload: any = {
         client_id: client.id,
-        machine_id: targetMachineId,
+        machine_id: dbMachineId,
         status: status,
         requester_name: `${technicianName} (Responsável Técnico)`,
         requester_phone: '21999995359',
@@ -274,7 +285,7 @@ ${description.trim()}`;
           visit_time: visitTime,
           technician_name: technicianName,
           service_type: serviceType,
-          machine_name: selectedMachineId === 'geral' ? 'Parque Geral' : targetMachine?.name,
+          machine_name: isGeral ? 'Manutenção Geral (Toda a Academia)' : `${targetMachine?.code} - ${targetMachine?.name}`,
           description: description.trim(),
           status: status,
           photo_url: photoUrl || null,
@@ -301,7 +312,7 @@ ${description.trim()}`;
         visitTime,
         technicianName,
         serviceType,
-        machineName: selectedMachineId === 'geral' ? 'Parque Geral da Academia' : targetMachine?.name,
+        machineName: isGeral ? 'Manutenção Geral (Toda a Academia)' : `${targetMachine?.code} - ${targetMachine?.name}`,
         description: description.trim(),
         status
       });
@@ -515,6 +526,14 @@ ${statusLine}
 
             <div className="flex items-center justify-between pb-2 border-b border-slate-800/80">
               <span className="text-slate-400 flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
+                Escopo / Equipamento:
+              </span>
+              <strong className="text-slate-200 text-right">{submittedVisit.machineName}</strong>
+            </div>
+
+            <div className="flex items-center justify-between pb-2 border-b border-slate-800/80">
+              <span className="text-slate-400 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
                 Status:
               </span>
@@ -549,6 +568,9 @@ ${statusLine}
                   setSubmittedVisit(null);
                   setDescription('');
                   setPhotoUrl('');
+                  setVisitScope('geral');
+                  setSelectedMachineId('geral');
+                  setStatus('feito');
                 }}
                 className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-3 px-4 rounded-xl border border-slate-700 transition-all cursor-pointer"
               >
@@ -691,27 +713,87 @@ ${statusLine}
             </div>
           </div>
 
-          {/* EQUIPMENT SELECTOR (OPTIONAL / GENERAL) */}
+          {/* ESCOPO DA VISITA: MANUTENÇÃO GERAL VS APARELHO ESPECÍFICO */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-              Equipamento(s) Envolvido(s)
+              Escopo da Visita Técnica *
             </label>
-            <select
-              value={selectedMachineId}
-              onChange={(e) => setSelectedMachineId(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold focus:outline-none focus:border-purple-500 cursor-pointer"
-            >
-              <option value="geral">🏋️ Todo o Parque de Máquinas (Academia Geral)</option>
-              {machines.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.code} - {m.name} ({m.category})
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Deixe em "Todo o Parque" para revisões gerais ou selecione a máquina específica se o serviço foi pontual.
-            </p>
+
+            <div className="grid grid-cols-2 gap-3 mb-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setVisitScope('geral');
+                  setSelectedMachineId('geral');
+                }}
+                className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
+                  visitScope === 'geral'
+                    ? 'bg-purple-950/70 border-purple-500 text-purple-200 shadow-md shadow-purple-950'
+                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                }`}
+              >
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center border flex-shrink-0 ${
+                  visitScope === 'geral' ? 'border-purple-400 bg-purple-500 text-white' : 'border-slate-600'
+                }`}>
+                  {visitScope === 'geral' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                </div>
+                <div>
+                  <div className="text-xs font-black text-white">Manutenção Geral</div>
+                  <div className="text-[10px] text-slate-400">Toda a academia</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setVisitScope('maquina');
+                  if (selectedMachineId === 'geral') {
+                    setSelectedMachineId('');
+                  }
+                }}
+                className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
+                  visitScope === 'maquina'
+                    ? 'bg-orange-950/60 border-orange-500 text-orange-200 shadow-md shadow-orange-950'
+                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                }`}
+              >
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center border flex-shrink-0 ${
+                  visitScope === 'maquina' ? 'border-orange-400 bg-orange-500 text-slate-950' : 'border-slate-600'
+                }`}>
+                  {visitScope === 'maquina' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                </div>
+                <div>
+                  <div className="text-xs font-black text-white">Aparelho Específico</div>
+                  <div className="text-[10px] text-slate-400">Escolher na lista</div>
+                </div>
+              </button>
+            </div>
+
+            {visitScope === 'maquina' ? (
+              <div className="mt-2.5">
+                <select
+                  required
+                  value={selectedMachineId === 'geral' ? '' : selectedMachineId}
+                  onChange={(e) => setSelectedMachineId(e.target.value)}
+                  className="w-full bg-slate-950 border border-orange-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold focus:outline-none focus:border-orange-400 cursor-pointer"
+                >
+                  <option value="">-- Selecione o aparelho atendido --</option>
+                  {machines.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.code} - {m.name} ({m.category})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-orange-300/80 mt-1">
+                  Este relatório ficará vinculado apenas ao aparelho selecionado acima.
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400 mt-1">
+                O relatório será registrado como <strong className="text-purple-300">Manutenção Geral (Toda a Academia)</strong>, sem vincular a nenhum aparelho específico.
+              </p>
+            )}
           </div>
 
           {/* DESCRIPTION TEXTAREA & QUICK CHIPS */}
